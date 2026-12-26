@@ -1,0 +1,2466 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Memory Match</title>
+    <meta
+      name="description"
+      content="A cheerful, accessible, self-contained Memory Match card game with progressive levels, timer, move counter, keyboard navigation, best scores, and optional sound effects."
+    />
+    <meta property="og:title" content="Memory Match" />
+    <meta
+      property="og:description"
+      content="Match every pair across four progressive levels. Works directly in your browser with no external assets."
+    />
+    <meta property="og:type" content="website" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <style>
+      /* =====================================================================
+         Design Tokens — Tactile 3D Sunlit Tabletop Studio
+         Rich teal-slate arena · Ivory porcelain tiles · Gold-trimmed sapphire backs
+         ===================================================================== */
+      :root {
+        --bg: #0f3d4c;
+        --bg-highlight: #1d6478;
+        --bg-deep: #07222c;
+        --surface: #f7fbfe;
+        --surface-ivory: #fffefb;
+        --surface-subtle: #e9f2f7;
+        --surface-panel: rgba(255, 255, 255, 0.94);
+        --ink: #0f2533;
+        --ink-muted: #456074;
+        --ink-on-dark: #f2f9fc;
+        --ink-on-dark-muted: rgba(226, 243, 250, 0.8);
+        --border: #c5d7e3;
+        --border-strong: #8fb0c4;
+
+        /* 3D Tabletop tray tokens */
+        --tray-bg: linear-gradient(160deg, rgba(16, 72, 88, 0.92), rgba(7, 36, 46, 0.96));
+        --tray-border: rgba(164, 224, 240, 0.24);
+        --tray-lip: #051820;
+
+        /* Primary teal-cobalt accent & gold trim */
+        --accent: #0e6f8c;
+        --accent-hover: #0a5870;
+        --accent-active: #074154;
+        --accent-lip: #063545;
+        --accent-soft: #dff1f7;
+        --gold: #f0b429;
+        --gold-soft: rgba(240, 180, 41, 0.26);
+
+        /* Semantic state tokens (always paired with symbols/text, never color alone) */
+        --card-back-a: #1e7c9e;
+        --card-back-b: #0e4a63;
+        --card-back-line: rgba(255, 255, 255, 0.14);
+        --card-back-border: #0a3446;
+        --card-back-lip: #072633;
+
+        --match-bg: linear-gradient(160deg, #e7fbf5, #ccefe4);
+        --match-border: #0d856f;
+        --match-lip: #09594a;
+        --match-ink: #064d40;
+
+        --mismatch-bg: linear-gradient(160deg, #fff8eb, #ffe9c7);
+        --mismatch-border: #c96408;
+        --mismatch-lip: #8a4404;
+        --mismatch-ink: #7d3c02;
+
+        --focus-ring: #ffb703;
+
+        /* Layout & typography */
+        --font-sans: "Avenir Next", "Nunito Sans", "Segoe UI", system-ui, -apple-system, sans-serif;
+        --radius-sm: 10px;
+        --radius-md: 14px;
+        --radius-lg: 20px;
+        --shadow-sm: 0 4px 12px rgba(3, 20, 28, 0.22);
+        --shadow-md: 0 22px 48px rgba(2, 16, 23, 0.48);
+
+        --board-cols: 4;
+        --card-gap: 14px;
+        --card-symbol-size: clamp(1.75rem, 5.2vw, 2.75rem);
+        --flip-duration: 420ms;
+      }
+
+      /* Base reset */
+      *,
+      *::before,
+      *::after {
+        box-sizing: border-box;
+      }
+
+      html,
+      body {
+        margin: 0;
+        padding: 0;
+        min-height: 100%;
+      }
+
+      body {
+        font-family: var(--font-sans);
+        color: var(--ink-on-dark);
+        background-color: var(--bg);
+        background-image:
+          radial-gradient(ellipse 90% 65% at 50% 0%, rgba(56, 178, 198, 0.34), transparent 68%),
+          radial-gradient(ellipse 70% 55% at 50% 100%, rgba(5, 24, 33, 0.72), transparent 72%),
+          radial-gradient(rgba(255, 255, 255, 0.055) 1.25px, transparent 1.25px),
+          linear-gradient(170deg, var(--bg-highlight) 0%, var(--bg) 48%, var(--bg-deep) 100%);
+        background-size: 100% 100%, 100% 100%, 26px 26px, 100% 100%;
+        background-attachment: fixed;
+        line-height: 1.45;
+        -webkit-font-smoothing: antialiased;
+        overflow-x: hidden;
+      }
+
+      button {
+        font-family: inherit;
+        color: inherit;
+      }
+
+      /* Visible accessible keyboard focus styles */
+      :focus-visible {
+        outline: 3px solid var(--focus-ring);
+        outline-offset: 3px;
+      }
+
+      .sr-only {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        padding: 0;
+        margin: -1px;
+        overflow: hidden;
+        clip: rect(0, 0, 0, 0);
+        white-space: nowrap;
+        border: 0;
+      }
+
+      /* =====================================================================
+         App Shell & Layout
+         ===================================================================== */
+      .app {
+        max-width: 980px;
+        margin: 0 auto;
+        padding: 20px 16px 32px;
+        min-height: 100vh;
+        display: flex;
+        flex-direction: column;
+        gap: 16px;
+      }
+
+      /* Compact header with 3D extruded title and game controls */
+      .header {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px 20px;
+        padding-bottom: 14px;
+        border-bottom: 1px solid rgba(186, 230, 245, 0.22);
+      }
+
+      .brand {
+        display: flex;
+        flex-direction: column;
+        gap: 3px;
+      }
+
+      .title {
+        margin: 0;
+        font-size: clamp(1.65rem, 3.6vw, 2.3rem);
+        font-weight: 900;
+        letter-spacing: -0.025em;
+        line-height: 1.08;
+        color: #ffffff;
+        text-shadow:
+          0 2px 0 #0a4659,
+          0 4px 0 #062b38,
+          0 10px 22px rgba(0, 0, 0, 0.34);
+        text-wrap: balance;
+      }
+
+      .subtitle {
+        margin: 0;
+        font-size: 0.9rem;
+        color: var(--ink-on-dark-muted);
+      }
+
+      .controls {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 8px;
+      }
+
+      /* Tactile 3D extruded keycap buttons */
+      .btn {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 6px;
+        min-height: 44px;
+        padding: 8px 16px;
+        border-radius: var(--radius-sm);
+        border: 1px solid rgba(255, 255, 255, 0.85);
+        background: linear-gradient(180deg, #ffffff 0%, #e7f0f5 100%);
+        color: var(--ink);
+        font-size: 0.9rem;
+        font-weight: 700;
+        line-height: 1;
+        white-space: nowrap;
+        cursor: pointer;
+        box-shadow:
+          0 4px 0 #95b0c2,
+          0 8px 18px rgba(2, 18, 26, 0.28),
+          inset 0 1px 0 rgba(255, 255, 255, 0.95);
+        transform: translateY(0);
+        transition:
+          transform 100ms ease,
+          box-shadow 100ms ease,
+          filter 140ms ease;
+      }
+
+      .btn:hover:not(:disabled) {
+        transform: translateY(-1px);
+        box-shadow:
+          0 5px 0 #89a6b9,
+          0 12px 22px rgba(2, 18, 26, 0.34),
+          inset 0 1px 0 #ffffff;
+      }
+
+      .btn:active:not(:disabled) {
+        transform: translateY(3px);
+        box-shadow:
+          0 1px 0 #89a6b9,
+          0 3px 6px rgba(2, 18, 26, 0.24),
+          inset 0 1px 2px rgba(15, 37, 51, 0.12);
+      }
+
+      .btn:disabled {
+        opacity: 0.56;
+        cursor: not-allowed;
+        box-shadow: 0 2px 0 rgba(7, 34, 44, 0.35);
+      }
+
+      .btn-primary {
+        border-color: rgba(255, 232, 163, 0.85);
+        background: linear-gradient(180deg, #ffd15c 0%, #f0a818 100%);
+        color: #1c242b;
+        box-shadow:
+          0 4px 0 #b07306,
+          0 10px 22px rgba(2, 18, 26, 0.36),
+          inset 0 1px 0 rgba(255, 252, 232, 0.9);
+      }
+
+      .btn-primary:hover:not(:disabled) {
+        filter: brightness(1.04);
+        box-shadow:
+          0 5px 0 #a36905,
+          0 14px 26px rgba(2, 18, 26, 0.4),
+          inset 0 1px 0 #fffbe6;
+      }
+
+      .btn-primary:active:not(:disabled) {
+        box-shadow:
+          0 1px 0 #a36905,
+          0 4px 8px rgba(2, 18, 26, 0.28);
+      }
+
+      .btn-toggled {
+        background: linear-gradient(180deg, #d7f2f9 0%, #b7e2ee 100%);
+        border-color: #79bfd4;
+        color: #073848;
+        box-shadow:
+          0 4px 0 #5b9ab0,
+          0 8px 16px rgba(2, 18, 26, 0.26);
+      }
+
+      .btn-icon {
+        font-size: 1rem;
+        line-height: 1;
+      }
+
+      /* =====================================================================
+         Status Strip — Beveled 3D Scoreboard
+         ===================================================================== */
+      .status-strip {
+        display: grid;
+        grid-template-columns: repeat(5, minmax(0, 1fr));
+        background: linear-gradient(180deg, rgba(255, 255, 255, 0.98), rgba(235, 244, 249, 0.96));
+        border: 1.5px solid rgba(255, 255, 255, 0.85);
+        border-radius: var(--radius-md);
+        box-shadow:
+          0 5px 0 #8fb0c4,
+          0 14px 28px rgba(3, 18, 26, 0.34),
+          inset 0 1px 0 #ffffff;
+        overflow: hidden;
+      }
+
+      .stat {
+        padding: 10px 12px;
+        display: flex;
+        flex-direction: column;
+        gap: 2px;
+        min-width: 0;
+        border-right: 1px solid rgba(15, 37, 51, 0.1);
+      }
+
+      .stat:last-child {
+        border-right: none;
+      }
+
+      .stat-label {
+        font-size: 0.74rem;
+        font-weight: 700;
+        color: var(--ink-muted);
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+
+      .stat-value {
+        font-size: clamp(0.95rem, 2.2vw, 1.18rem);
+        font-weight: 800;
+        color: var(--ink);
+        font-variant-numeric: tabular-nums;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+
+      .stat-value-sub {
+        font-size: 0.8rem;
+        font-weight: 500;
+        color: var(--ink-muted);
+      }
+
+      /* Luminous progress rail recessed below scoreboard */
+      .progress-track {
+        margin-top: 9px;
+        height: 7px;
+        background: rgba(4, 24, 33, 0.5);
+        border-radius: 999px;
+        overflow: hidden;
+        box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.42);
+      }
+
+      .progress-fill {
+        height: 100%;
+        width: 0%;
+        border-radius: 999px;
+        background: linear-gradient(90deg, #1cc4a3 0%, #5eead4 65%, #ffe08a 100%);
+        box-shadow: 0 0 12px rgba(94, 234, 212, 0.65);
+        transition: width 260ms cubic-bezier(0.16, 1, 0.3, 1);
+      }
+
+      /* Feedback banner (clear live status for matches, mismatches, pause, win) */
+      .feedback {
+        min-height: 28px;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        padding: 2px 4px;
+        font-size: 0.96rem;
+        font-weight: 700;
+        color: var(--ink-on-dark);
+        text-shadow: 0 1px 4px rgba(0, 0, 0, 0.32);
+      }
+
+      .feedback-text {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+      }
+
+      .feedback.is-match {
+        color: #9ff5e1;
+      }
+
+      .feedback.is-mismatch {
+        color: #ffd591;
+      }
+
+      .feedback.is-complete {
+        color: #ffe382;
+      }
+
+      .feedback-rule {
+        font-size: 0.8rem;
+        font-weight: 500;
+        color: var(--ink-on-dark-muted);
+        white-space: nowrap;
+      }
+
+      /* =====================================================================
+         3D Tabletop Stage & Recessed Card Tray
+         ===================================================================== */
+      .stage {
+        position: relative;
+        flex: 1 1 auto;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: flex-start;
+        perspective: 1400px;
+        padding: 4px 0 18px;
+      }
+
+      .board {
+        width: 100%;
+        display: grid;
+        grid-template-columns: repeat(var(--board-cols), minmax(0, 1fr));
+        gap: var(--card-gap);
+        padding: 20px;
+        border-radius: 22px;
+        background: var(--tray-bg);
+        border: 1.5px solid var(--tray-border);
+        box-shadow:
+          0 10px 0 var(--tray-lip),
+          0 28px 56px rgba(2, 14, 20, 0.56),
+          inset 0 2px 10px rgba(255, 255, 255, 0.08),
+          inset 0 -8px 20px rgba(0, 0, 0, 0.36);
+        transform-style: preserve-3d;
+        transform: rotateX(7deg);
+        transform-origin: center top;
+        transition: opacity 180ms ease, transform 240ms ease;
+      }
+
+      /* Width tuning so cards remain crisp and balanced across all board sizes (8–36 cards) */
+      .board[data-size="8"] {
+        max-width: 720px;
+        --card-symbol-size: clamp(2.1rem, 7vw, 3.5rem);
+      }
+
+      .board[data-size="12"] {
+        max-width: 720px;
+        --card-symbol-size: clamp(1.9rem, 6vw, 3.1rem);
+      }
+
+      .board[data-size="16"] {
+        max-width: 680px;
+        --card-symbol-size: clamp(1.75rem, 5.2vw, 2.75rem);
+      }
+
+      .board[data-size="20"] {
+        max-width: 820px;
+        --card-symbol-size: clamp(1.65rem, 4.6vw, 2.5rem);
+      }
+
+      .board[data-size="24"] {
+        max-width: 860px;
+        --card-symbol-size: clamp(1.55rem, 4.2vw, 2.25rem);
+      }
+
+      .board[data-size="28"] {
+        max-width: 920px;
+        --card-symbol-size: clamp(1.45rem, 3.9vw, 2.05rem);
+      }
+
+      .board[data-size="30"] {
+        max-width: 860px;
+        --card-symbol-size: clamp(1.4rem, 3.8vw, 2.0rem);
+      }
+
+      .board[data-size="32"] {
+        max-width: 940px;
+        --card-symbol-size: clamp(1.35rem, 3.5vw, 1.9rem);
+      }
+
+      .board[data-size="36"] {
+        max-width: 840px;
+        --card-symbol-size: clamp(1.35rem, 3.6vw, 1.95rem);
+      }
+
+      /* Compact level jump bar */
+      .level-nav {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px 16px;
+        padding: 8px 2px 0;
+        font-size: 0.85rem;
+        color: var(--ink-on-dark-muted);
+      }
+
+      .level-meta {
+        font-weight: 600;
+        color: var(--ink-on-dark-muted);
+        font-variant-numeric: tabular-nums;
+      }
+
+      .level-jump {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+      }
+
+      .level-jump label {
+        font-size: 0.82rem;
+        font-weight: 600;
+        color: var(--ink-on-dark-muted);
+        white-space: nowrap;
+      }
+
+      .level-input {
+        width: 74px;
+        min-height: 36px;
+        padding: 4px 8px;
+        border: 1.5px solid rgba(255, 255, 255, 0.72);
+        border-radius: var(--radius-sm);
+        background: rgba(255, 255, 255, 0.96);
+        color: var(--ink);
+        font-family: inherit;
+        font-size: 0.86rem;
+        font-weight: 700;
+        font-variant-numeric: tabular-nums;
+        text-align: center;
+        box-shadow: inset 0 2px 4px rgba(15, 37, 51, 0.14);
+      }
+
+      .level-input:focus-visible {
+        border-color: var(--focus-ring);
+      }
+
+      .btn-compact {
+        min-height: 36px;
+        padding: 6px 14px;
+        font-size: 0.82rem;
+      }
+
+      /* =====================================================================
+         Extruded 3D Card Slabs — Pointer Tilt, Gloss Sheen & Z-Lift Flip
+         ===================================================================== */
+      .card {
+        --rx: 0deg;
+        --ry: 0deg;
+        --lift: 0px;
+        --gx: 50%;
+        --gy: 35%;
+        position: relative;
+        display: block;
+        width: 100%;
+        aspect-ratio: 4 / 4.4;
+        min-height: 68px;
+        padding: 0;
+        border: none;
+        border-radius: var(--radius-md);
+        background: transparent;
+        cursor: pointer;
+        perspective: 960px;
+        transform-style: preserve-3d;
+        -webkit-tap-highlight-color: transparent;
+        user-select: none;
+        touch-action: manipulation;
+      }
+
+      .card:hover:not(.is-revealed):not(.is-matched):not([aria-disabled="true"]) {
+        --lift: 14px;
+      }
+
+      .card:active:not(.is-revealed):not(.is-matched):not([aria-disabled="true"]) {
+        --lift: 2px;
+      }
+
+      .card.is-matched {
+        cursor: default;
+      }
+
+      .card-inner {
+        position: relative;
+        display: block;
+        width: 100%;
+        height: 100%;
+        border-radius: var(--radius-md);
+        transform-style: preserve-3d;
+        transform: translateZ(var(--lift)) rotateX(var(--rx)) rotateY(var(--ry));
+        transition: transform var(--flip-duration) cubic-bezier(0.2, 1.15, 0.35, 1);
+      }
+
+      .card.is-tilting .card-inner {
+        transition: transform 90ms ease-out;
+      }
+
+      .card.is-revealed .card-inner {
+        transform: translateZ(20px) rotateX(0deg) rotateY(180deg);
+      }
+
+      .card.is-matched .card-inner {
+        transform: translateZ(6px) rotateX(0deg) rotateY(180deg);
+      }
+
+      /* Keep both faces anchored inside the 3D wrapper */
+      .card-face {
+        position: absolute;
+        inset: 0;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 4px;
+        border-radius: var(--radius-md);
+        backface-visibility: hidden;
+        -webkit-backface-visibility: hidden;
+        overflow: hidden;
+        padding: 6px;
+      }
+
+      /* Dynamic glossy light sheen following pointer position */
+      .card-face::after {
+        content: "";
+        position: absolute;
+        inset: 0;
+        background: radial-gradient(
+          circle at var(--gx) var(--gy),
+          rgba(255, 255, 255, 0.38) 0%,
+          rgba(255, 255, 255, 0.08) 38%,
+          transparent 68%
+        );
+        opacity: 0;
+        pointer-events: none;
+        transition: opacity 160ms ease;
+      }
+
+      .card:hover .card-face::after {
+        opacity: 1;
+      }
+
+      /* Hidden card back — extruded gold-trimmed sapphire tile */
+      .card-back {
+        background-color: var(--card-back-a);
+        background-image:
+          radial-gradient(circle at 50% 30%, rgba(120, 224, 255, 0.32), transparent 58%),
+          repeating-linear-gradient(
+            45deg,
+            var(--card-back-line) 0px,
+            var(--card-back-line) 2px,
+            transparent 2px,
+            transparent 11px
+          ),
+          repeating-linear-gradient(
+            -45deg,
+            var(--card-back-line) 0px,
+            var(--card-back-line) 2px,
+            transparent 2px,
+            transparent 11px
+          ),
+          linear-gradient(155deg, var(--card-back-a) 0%, var(--card-back-b) 100%);
+        border: 2px solid #2ea3c9;
+        box-shadow:
+          0 6px 0 var(--card-back-lip),
+          0 12px 22px rgba(2, 14, 20, 0.45),
+          inset 0 2px 0 rgba(255, 255, 255, 0.35),
+          inset 0 -3px 8px rgba(0, 0, 0, 0.28);
+      }
+
+      .card-back::before {
+        content: "";
+        position: absolute;
+        inset: 7px;
+        border: 1.5px solid rgba(240, 180, 41, 0.58);
+        border-radius: 8px;
+        box-shadow: inset 0 0 12px rgba(240, 180, 41, 0.16);
+        pointer-events: none;
+      }
+
+      .card-back-mark {
+        width: clamp(32px, 4.6vw, 44px);
+        height: clamp(32px, 4.6vw, 44px);
+        border-radius: 50%;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        font-size: clamp(1.05rem, 2.5vw, 1.4rem);
+        font-weight: 800;
+        color: #fff6dc;
+        background: linear-gradient(145deg, rgba(240, 180, 41, 0.34), rgba(14, 74, 99, 0.65));
+        border: 1.5px solid rgba(255, 217, 118, 0.72);
+        box-shadow:
+          0 3px 0 rgba(5, 24, 34, 0.5),
+          0 6px 14px rgba(0, 0, 0, 0.26),
+          inset 0 1px 0 rgba(255, 255, 255, 0.5);
+        line-height: 1;
+        position: relative;
+        z-index: 1;
+      }
+
+      /* Revealed card front — glossy ivory porcelain slab with 3D symbol pop */
+      .card-front {
+        background: linear-gradient(170deg, #ffffff 0%, #eef5f9 100%);
+        border: 2.5px solid var(--accent);
+        box-shadow:
+          0 6px 0 var(--accent-lip),
+          0 16px 28px rgba(2, 14, 20, 0.42),
+          inset 0 2px 0 rgba(255, 255, 255, 0.95);
+        transform: rotateY(180deg);
+        color: var(--ink);
+      }
+
+      .card-symbol {
+        font-size: var(--card-symbol-size);
+        line-height: 1.1;
+        display: block;
+        filter: drop-shadow(0 4px 4px rgba(10, 30, 42, 0.26));
+        transform: translateZ(10px);
+      }
+
+      .card-caption {
+        font-size: clamp(0.65rem, 1.6vw, 0.78rem);
+        font-weight: 700;
+        color: var(--ink-muted);
+        line-height: 1.1;
+        text-align: center;
+        max-width: 100%;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+
+      /* Non-color-only state badge in upper-right corner of revealed cards */
+      .card-badge {
+        position: absolute;
+        top: 6px;
+        right: 6px;
+        width: 22px;
+        height: 22px;
+        border-radius: 50%;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 0.74rem;
+        font-weight: 800;
+        line-height: 1;
+        opacity: 0;
+        transform: scale(0.5);
+        box-shadow: 0 2px 5px rgba(0, 0, 0, 0.28);
+        transition: opacity 150ms ease, transform 200ms cubic-bezier(0.2, 1.3, 0.35, 1);
+      }
+
+      /* Matched state: emerald porcelain slab, solid border, extruded checkmark badge */
+      .card.is-matched .card-front {
+        background: var(--match-bg);
+        border: 2.5px solid var(--match-border);
+        box-shadow:
+          0 5px 0 var(--match-lip),
+          0 0 22px rgba(45, 212, 191, 0.42),
+          0 10px 20px rgba(2, 14, 20, 0.32),
+          inset 0 2px 0 rgba(255, 255, 255, 0.9);
+      }
+
+      .card.is-matched .card-caption {
+        color: var(--match-ink);
+      }
+
+      .card.is-matched .card-badge {
+        opacity: 1;
+        transform: scale(1);
+        background: linear-gradient(145deg, #17a589, #0b6e5c);
+        color: #ffffff;
+      }
+
+      .card.just-matched .card-inner {
+        animation: match-pop-3d 520ms cubic-bezier(0.2, 1.25, 0.35, 1);
+      }
+
+      /* Mismatch state: amber warning slab, X badge, 3D wobble shake */
+      .card.is-mismatch .card-front {
+        background: var(--mismatch-bg);
+        border: 2.5px dashed var(--mismatch-border);
+        box-shadow:
+          0 5px 0 var(--mismatch-lip),
+          0 14px 24px rgba(2, 14, 20, 0.36),
+          inset 0 2px 0 rgba(255, 255, 255, 0.85);
+      }
+
+      .card.is-mismatch .card-caption {
+        color: var(--mismatch-ink);
+      }
+
+      .card.is-mismatch .card-badge {
+        opacity: 1;
+        transform: scale(1);
+        background: linear-gradient(145deg, #e07b16, #a84e05);
+        color: #ffffff;
+      }
+
+      .card.is-mismatch .card-inner {
+        animation: mismatch-wobble-3d 380ms ease;
+      }
+
+      /* 3D celebration burst particles on pair match */
+      .burst-particle {
+        position: fixed;
+        width: 9px;
+        height: 9px;
+        border-radius: 2px;
+        pointer-events: none;
+        z-index: 60;
+        will-change: transform, opacity;
+        animation: particle-fly 640ms cubic-bezier(0.16, 0.9, 0.25, 1) forwards;
+      }
+
+      @keyframes match-pop-3d {
+        0% {
+          transform: translateZ(20px) rotateY(180deg) scale(1);
+        }
+        42% {
+          transform: translateZ(46px) rotateY(180deg) scale(1.09) rotateZ(2deg);
+        }
+        75% {
+          transform: translateZ(14px) rotateY(180deg) scale(0.99);
+        }
+        100% {
+          transform: translateZ(6px) rotateY(180deg) scale(1);
+        }
+      }
+
+      @keyframes mismatch-wobble-3d {
+        0%,
+        100% {
+          transform: translateZ(20px) rotateY(180deg) rotateZ(0deg);
+        }
+        20% {
+          transform: translateZ(22px) rotateY(168deg) rotateZ(-3deg);
+        }
+        45% {
+          transform: translateZ(22px) rotateY(192deg) rotateZ(3deg);
+        }
+        70% {
+          transform: translateZ(20px) rotateY(173deg) rotateZ(-2deg);
+        }
+        90% {
+          transform: translateZ(20px) rotateY(185deg) rotateZ(1deg);
+        }
+      }
+
+      @keyframes particle-fly {
+        0% {
+          opacity: 1;
+          transform: translate3d(0, 0, 0) scale(1) rotate(0deg);
+        }
+        100% {
+          opacity: 0;
+          transform: translate3d(var(--dx), var(--dy), 0) scale(0.35) rotate(var(--rot));
+        }
+      }
+
+      /* Pause veil prevents peeking at revealed cards while the clock is stopped */
+      .board-wrap {
+        position: relative;
+        width: 100%;
+        display: flex;
+        justify-content: center;
+      }
+
+      .board-wrap.is-paused {
+        min-height: 230px;
+      }
+
+      .board.is-paused {
+        opacity: 0.14;
+        filter: blur(6px);
+        pointer-events: none;
+      }
+
+      .pause-overlay {
+        position: absolute;
+        inset: 0;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        padding: 16px;
+        z-index: 10;
+      }
+
+      .pause-overlay[hidden] {
+        display: none;
+      }
+
+      .panel-card {
+        width: 100%;
+        max-width: 420px;
+        background: var(--surface);
+        border: 1.5px solid var(--border-strong);
+        border-radius: var(--radius-lg);
+        box-shadow: var(--shadow-md);
+        padding: 24px 22px;
+        text-align: center;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 14px;
+      }
+
+      .panel-title {
+        margin: 0;
+        font-size: 1.4rem;
+        font-weight: 800;
+        letter-spacing: -0.02em;
+        color: var(--ink);
+      }
+
+      .panel-copy {
+        margin: 0;
+        font-size: 0.95rem;
+        color: var(--ink-muted);
+      }
+
+      .panel-stats {
+        width: 100%;
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        border: 1px solid var(--border);
+        border-radius: var(--radius-sm);
+        background: var(--surface-subtle);
+        overflow: hidden;
+      }
+
+      .panel-stat {
+        padding: 10px 8px;
+        border-right: 1px solid var(--border);
+        display: flex;
+        flex-direction: column;
+        gap: 2px;
+      }
+
+      .panel-stat:last-child {
+        border-right: none;
+      }
+
+      .panel-stat-label {
+        font-size: 0.72rem;
+        font-weight: 600;
+        color: var(--ink-muted);
+      }
+
+      .panel-stat-value {
+        font-size: 1.05rem;
+        font-weight: 800;
+        color: var(--ink);
+        font-variant-numeric: tabular-nums;
+      }
+
+      .panel-note {
+        margin: 0;
+        font-size: 0.875rem;
+        font-weight: 700;
+        color: var(--match-ink);
+      }
+
+      .panel-note[hidden] {
+        display: none;
+      }
+
+      .panel-actions {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: center;
+        gap: 10px;
+        width: 100%;
+      }
+
+      /* Summary dialog overlay shown on level complete and game complete */
+      .summary-overlay {
+        position: fixed;
+        inset: 0;
+        background: rgba(19, 37, 51, 0.42);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        padding: 16px;
+        z-index: 40;
+        animation: fade-in 180ms ease;
+      }
+
+      .summary-overlay[hidden] {
+        display: none;
+      }
+
+      @keyframes fade-in {
+        from {
+          opacity: 0;
+        }
+        to {
+          opacity: 1;
+        }
+      }
+
+      /* Quiet footer with keyboard tip and scoring rule */
+      .footer {
+        margin-top: auto;
+        padding-top: 12px;
+        border-top: 1px solid rgba(186, 230, 245, 0.2);
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px 16px;
+        font-size: 0.8rem;
+        color: var(--ink-on-dark-muted);
+      }
+
+      .footer-rule {
+        margin: 0;
+      }
+
+      /* =====================================================================
+         Responsive Layouts
+         ===================================================================== */
+      @media (max-width: 680px) {
+        .app {
+          padding: 14px 12px 24px;
+          gap: 12px;
+        }
+
+        .status-strip {
+          grid-template-columns: repeat(3, minmax(0, 1fr));
+        }
+
+        .stat:nth-child(3) {
+          border-right: none;
+        }
+
+        .stat:nth-child(1),
+        .stat:nth-child(2),
+        .stat:nth-child(3) {
+          border-bottom: 1px solid var(--border);
+        }
+
+        .stat:nth-child(4) {
+          grid-column: span 1;
+        }
+
+        .stat:nth-child(5) {
+          grid-column: span 2;
+        }
+
+        .feedback {
+          flex-direction: column;
+          align-items: flex-start;
+          gap: 2px;
+        }
+
+        .feedback-rule {
+          display: none;
+        }
+      }
+
+      @media (max-width: 520px) {
+        :root {
+          --card-gap: 8px;
+        }
+
+        .header {
+          flex-direction: column;
+          align-items: stretch;
+          gap: 10px;
+        }
+
+        .controls {
+          display: grid;
+          grid-template-columns: repeat(3, minmax(0, 1fr));
+          gap: 6px;
+        }
+
+        .btn {
+          padding: 8px 10px;
+          font-size: 0.82rem;
+        }
+
+        .card {
+          aspect-ratio: 1 / 1.12;
+          min-height: 62px;
+        }
+
+        .card-face {
+          padding: 4px;
+        }
+
+        .card-caption {
+          font-size: 0.62rem;
+        }
+
+        .card-badge {
+          width: 17px;
+          height: 17px;
+          font-size: 0.64rem;
+          top: 4px;
+          right: 4px;
+        }
+
+        .panel-stats {
+          grid-template-columns: repeat(3, minmax(0, 1fr));
+        }
+
+        .board {
+          transform: none;
+          padding: 12px;
+          border-radius: 16px;
+        }
+
+        .board[data-size="24"] .card-caption,
+        .board[data-size="28"] .card-caption,
+        .board[data-size="30"] .card-caption,
+        .board[data-size="32"] .card-caption,
+        .board[data-size="36"] .card-caption {
+          display: none;
+        }
+
+        .level-nav {
+          justify-content: space-between;
+        }
+      }
+
+      @media (max-width: 360px) {
+        .card-caption {
+          display: none;
+        }
+
+        .btn-icon {
+          display: none;
+        }
+      }
+
+      /* =====================================================================
+         Reduced Motion — Replace flips, shakes, and pops with instant swaps
+         ===================================================================== */
+      @media (prefers-reduced-motion: reduce) {
+        :root {
+          --flip-duration: 0ms;
+        }
+
+        .card-inner,
+        .card-badge,
+        .progress-fill,
+        .btn,
+        .board,
+        .summary-overlay {
+          transition: none !important;
+          animation: none !important;
+        }
+
+        /* Swap faces cleanly with opacity instead of 3D rotation */
+        .card-inner {
+          transform: none !important;
+          transform-style: flat;
+        }
+
+        .card-front {
+          transform: none !important;
+          opacity: 0;
+          visibility: hidden;
+        }
+
+        .card.is-revealed .card-front,
+        .card.is-matched .card-front {
+          opacity: 1;
+          visibility: visible;
+        }
+
+        .card.is-revealed .card-back,
+        .card.is-matched .card-back {
+          opacity: 0;
+          visibility: hidden;
+        }
+
+        .board {
+          transform: none !important;
+        }
+
+        .card-face::after {
+          display: none !important;
+        }
+
+        .burst-particle {
+          display: none !important;
+        }
+
+        .card:hover:not(.is-revealed):not(.is-matched):not([aria-disabled="true"]) .card-inner,
+        .card:active:not(.is-revealed):not(.is-matched):not([aria-disabled="true"]) .card-inner {
+          transform: none !important;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <main class="app">
+      <!-- Header: Clear title + working controls -->
+      <header class="header">
+        <div class="brand">
+          <h1 class="title">Memory Match</h1>
+          <p class="subtitle">Flip two cards to find every matching pair.</p>
+        </div>
+
+        <div class="controls" role="group" aria-label="Game controls">
+          <button type="button" id="btn-pause" class="btn" aria-pressed="false" disabled>
+            <span class="btn-icon" aria-hidden="true" id="pause-icon">⏸</span>
+            <span id="pause-label">Pause</span>
+          </button>
+          <button type="button" id="btn-mute" class="btn" aria-pressed="false">
+            <span class="btn-icon" aria-hidden="true" id="mute-icon">🔊</span>
+            <span id="mute-label">Sound On</span>
+          </button>
+          <button type="button" id="btn-restart" class="btn btn-primary">
+            <span class="btn-icon" aria-hidden="true">↻</span>
+            <span>Restart</span>
+          </button>
+        </div>
+      </header>
+
+      <!-- Compact status strip: Level, Pairs, Time, Moves, Best -->
+      <section aria-label="Game status">
+        <div class="status-strip">
+          <div class="stat">
+            <span class="stat-label">Level</span>
+            <span class="stat-value" id="stat-level">1 / 1000</span>
+          </div>
+          <div class="stat">
+            <span class="stat-label">Pairs</span>
+            <span class="stat-value" id="stat-pairs">0 / 4</span>
+          </div>
+          <div class="stat">
+            <span class="stat-label">Time</span>
+            <span class="stat-value" id="stat-time">00:00</span>
+          </div>
+          <div class="stat">
+            <span class="stat-label">Moves</span>
+            <span class="stat-value" id="stat-moves">0</span>
+          </div>
+          <div class="stat">
+            <span class="stat-label">Best (<span id="stat-best-size">8</span> cards)</span>
+            <span class="stat-value" id="stat-best">—</span>
+          </div>
+        </div>
+        <div class="progress-track" aria-hidden="true">
+          <div class="progress-fill" id="progress-fill"></div>
+        </div>
+        <div class="level-nav">
+          <span class="level-meta" id="level-meta">8 cards · 4×2 board · 0.9s peek</span>
+          <form class="level-jump" id="level-jump-form" aria-label="Jump to level">
+            <label for="level-jump-input">Jump to level</label>
+            <input
+              type="number"
+              id="level-jump-input"
+              class="level-input"
+              min="1"
+              max="1000"
+              step="1"
+              value="1"
+              inputmode="numeric"
+              aria-label="Level number from 1 to 1000"
+            />
+            <button type="submit" class="btn btn-compact" id="btn-level-go">Go</button>
+          </form>
+        </div>
+      </section>
+
+      <!-- Clear feedback bar (also serves screen readers via aria-live) -->
+      <div class="feedback" id="feedback" role="status" aria-live="polite" aria-atomic="true">
+        <span class="feedback-text" id="feedback-text">Select any card to start the timer.</span>
+        <span class="feedback-rule">Fewer moves wins; fastest time breaks ties</span>
+      </div>
+
+      <!-- Playing surface -->
+      <section class="stage" aria-label="Card board">
+        <div class="board-wrap">
+          <div
+            class="board"
+            id="board"
+            role="group"
+            aria-label="Memory cards grid"
+            data-size="8"
+          ></div>
+
+          <!-- Pause overlay hides cards while clock is paused -->
+          <div class="pause-overlay" id="pause-overlay" hidden>
+            <div class="panel-card" role="dialog" aria-modal="false" aria-labelledby="pause-title">
+              <h2 class="panel-title" id="pause-title">Game Paused</h2>
+              <p class="panel-copy">The timer is stopped and cards are hidden until you resume.</p>
+              <div class="panel-actions">
+                <button type="button" id="btn-resume-overlay" class="btn btn-primary">
+                  Resume Game
+                </button>
+                <button type="button" id="btn-restart-paused" class="btn">Restart Level</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <footer class="footer">
+        <p class="footer-rule">
+          Keyboard: Tab or arrow keys to move, Enter or Space to flip a card.
+        </p>
+        <p class="footer-rule" id="storage-note">
+          Best scores are saved in your browser (fewest moves, then time).
+        </p>
+      </footer>
+    </main>
+
+    <!-- Level Complete / Game Complete Summary Dialog -->
+    <div class="summary-overlay" id="summary-overlay" hidden>
+      <div
+        class="panel-card"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="summary-title"
+        aria-describedby="summary-copy"
+      >
+        <h2 class="panel-title" id="summary-title">Level Complete!</h2>
+        <p class="panel-copy" id="summary-copy">You matched every pair on this board.</p>
+        <p class="panel-note" id="summary-best-note" hidden>New best score for this board size!</p>
+
+        <div class="panel-stats">
+          <div class="panel-stat">
+            <span class="panel-stat-label">Time</span>
+            <span class="panel-stat-value" id="summary-time">00:00</span>
+          </div>
+          <div class="panel-stat">
+            <span class="panel-stat-label">Moves</span>
+            <span class="panel-stat-value" id="summary-moves">0</span>
+          </div>
+          <div class="panel-stat">
+            <span class="panel-stat-label" id="summary-third-label">Best</span>
+            <span class="panel-stat-value" id="summary-third-value">—</span>
+          </div>
+        </div>
+
+        <div class="panel-actions">
+          <button type="button" id="btn-summary-primary" class="btn btn-primary">Next Level</button>
+          <button type="button" id="btn-summary-secondary" class="btn">Replay Level</button>
+        </div>
+      </div>
+    </div>
+
+    <script>
+      (function () {
+        "use strict";
+
+        /* ===================================================================
+           1. Constants & Configuration
+           =================================================================== */
+
+        // Explicit game state machine
+        const STATES = Object.freeze({
+          READY: "ready",
+          PLAYING: "playing",
+          CHECKING: "checking",
+          PAUSED: "paused",
+          LEVEL_COMPLETE: "level_complete",
+          GAME_COMPLETE: "game_complete",
+        });
+
+        // 1,000 progressive levels across 9 difficulty tiers (8 cards up to 36 cards)
+        const TOTAL_LEVELS = 1000;
+
+        function getLevelConfig(levelIndex) {
+          const number = levelIndex + 1;
+          if (number <= 2) {
+            return { number, pairs: 4, cards: 8, desktopCols: 4, mobileCols: 4, mismatchMs: 900 };
+          }
+          if (number <= 5) {
+            return { number, pairs: 6, cards: 12, desktopCols: 4, mobileCols: 3, mismatchMs: 880 };
+          }
+          if (number <= 8) {
+            return { number, pairs: 8, cards: 16, desktopCols: 4, mobileCols: 4, mismatchMs: 850 };
+          }
+          if (number <= 20) {
+            return { number, pairs: 10, cards: 20, desktopCols: 5, mobileCols: 4, mismatchMs: 820 };
+          }
+          if (number <= 100) {
+            return { number, pairs: 12, cards: 24, desktopCols: 6, mobileCols: 4, mismatchMs: 780 };
+          }
+          if (number <= 250) {
+            return { number, pairs: 14, cards: 28, desktopCols: 7, mobileCols: 4, mismatchMs: 740 };
+          }
+          if (number <= 500) {
+            return { number, pairs: 15, cards: 30, desktopCols: 6, mobileCols: 5, mismatchMs: 700 };
+          }
+          if (number <= 750) {
+            return { number, pairs: 16, cards: 32, desktopCols: 8, mobileCols: 4, mismatchMs: 660 };
+          }
+          return { number, pairs: 18, cards: 36, desktopCols: 6, mobileCols: 4, mismatchMs: 600 };
+        }
+
+        // 48 distinct, widely supported emoji symbols with unique IDs and English names
+        const SYMBOL_POOL = Object.freeze([
+          { id: "sun", glyph: "☀️", name: "Sun" },
+          { id: "moon", glyph: "🌙", name: "Crescent Moon" },
+          { id: "star", glyph: "⭐", name: "Star" },
+          { id: "rainbow", glyph: "🌈", name: "Rainbow" },
+          { id: "cloud", glyph: "☁️", name: "Cloud" },
+          { id: "snowflake", glyph: "❄️", name: "Snowflake" },
+          { id: "rocket", glyph: "🚀", name: "Rocket" },
+          { id: "sailboat", glyph: "⛵", name: "Sailboat" },
+          { id: "bicycle", glyph: "🚲", name: "Bicycle" },
+          { id: "anchor", glyph: "⚓", name: "Anchor" },
+          { id: "airplane", glyph: "✈️", name: "Airplane" },
+          { id: "compass", glyph: "🧭", name: "Compass" },
+          { id: "sunflower", glyph: "🌻", name: "Sunflower" },
+          { id: "leaf", glyph: "🍁", name: "Maple Leaf" },
+          { id: "mushroom", glyph: "🍄", name: "Mushroom" },
+          { id: "cactus", glyph: "🌵", name: "Cactus" },
+          { id: "clover", glyph: "🍀", name: "Clover" },
+          { id: "tulip", glyph: "🌷", name: "Tulip" },
+          { id: "strawberry", glyph: "🍓", name: "Strawberry" },
+          { id: "watermelon", glyph: "🍉", name: "Watermelon" },
+          { id: "lemon", glyph: "🍋", name: "Lemon" },
+          { id: "pretzel", glyph: "🥨", name: "Pretzel" },
+          { id: "cherries", glyph: "🍒", name: "Cherries" },
+          { id: "pineapple", glyph: "🍍", name: "Pineapple" },
+          { id: "butterfly", glyph: "🦋", name: "Butterfly" },
+          { id: "turtle", glyph: "🐢", name: "Turtle" },
+          { id: "owl", glyph: "🦉", name: "Owl" },
+          { id: "dolphin", glyph: "🐬", name: "Dolphin" },
+          { id: "fox", glyph: "🦊", name: "Fox" },
+          { id: "penguin", glyph: "🐧", name: "Penguin" },
+          { id: "octopus", glyph: "🐙", name: "Octopus" },
+          { id: "whale", glyph: "🐳", name: "Whale" },
+          { id: "music", glyph: "🎵", name: "Music Note" },
+          { id: "key", glyph: "🔑", name: "Key" },
+          { id: "umbrella", glyph: "☂️", name: "Umbrella" },
+          { id: "bell", glyph: "🔔", name: "Bell" },
+          { id: "guitar", glyph: "🎸", name: "Guitar" },
+          { id: "camera", glyph: "📷", name: "Camera" },
+          { id: "lantern", glyph: "🏮", name: "Lantern" },
+          { id: "book", glyph: "📘", name: "Book" },
+          { id: "crown", glyph: "👑", name: "Crown" },
+          { id: "gem", glyph: "💎", name: "Gem" },
+          { id: "balloon", glyph: "🎈", name: "Balloon" },
+          { id: "kite", glyph: "🪁", name: "Kite" },
+          { id: "gift", glyph: "🎁", name: "Gift" },
+          { id: "trophy", glyph: "🏆", name: "Trophy" },
+          { id: "chess", glyph: "♟️", name: "Chess Pawn" },
+          { id: "palette", glyph: "🎨", name: "Palette" },
+        ]);
+
+        const TIMER_TICK_MS = 200;
+        const MOBILE_BREAKPOINT_PX = 560;
+        const STORAGE_KEY_BEST = "memory_match_best_scores_v1";
+        const STORAGE_KEY_MUTE = "memory_match_muted_v1";
+        const STORAGE_KEY_PROGRESS = "memory_match_level_v1";
+
+        /* ===================================================================
+           2. DOM References
+           =================================================================== */
+        const dom = {
+          board: document.getElementById("board"),
+          statLevel: document.getElementById("stat-level"),
+          statPairs: document.getElementById("stat-pairs"),
+          statTime: document.getElementById("stat-time"),
+          statMoves: document.getElementById("stat-moves"),
+          statBestSize: document.getElementById("stat-best-size"),
+          statBest: document.getElementById("stat-best"),
+          progressFill: document.getElementById("progress-fill"),
+          feedback: document.getElementById("feedback"),
+          feedbackText: document.getElementById("feedback-text"),
+          btnPause: document.getElementById("btn-pause"),
+          pauseIcon: document.getElementById("pause-icon"),
+          pauseLabel: document.getElementById("pause-label"),
+          btnMute: document.getElementById("btn-mute"),
+          muteIcon: document.getElementById("mute-icon"),
+          muteLabel: document.getElementById("mute-label"),
+          btnRestart: document.getElementById("btn-restart"),
+          pauseOverlay: document.getElementById("pause-overlay"),
+          btnResumeOverlay: document.getElementById("btn-resume-overlay"),
+          btnRestartPaused: document.getElementById("btn-restart-paused"),
+          summaryOverlay: document.getElementById("summary-overlay"),
+          summaryTitle: document.getElementById("summary-title"),
+          summaryCopy: document.getElementById("summary-copy"),
+          summaryBestNote: document.getElementById("summary-best-note"),
+          summaryTime: document.getElementById("summary-time"),
+          summaryMoves: document.getElementById("summary-moves"),
+          summaryThirdLabel: document.getElementById("summary-third-label"),
+          summaryThirdValue: document.getElementById("summary-third-value"),
+          btnSummaryPrimary: document.getElementById("btn-summary-primary"),
+          btnSummarySecondary: document.getElementById("btn-summary-secondary"),
+          levelMeta: document.getElementById("level-meta"),
+          levelJumpForm: document.getElementById("level-jump-form"),
+          levelJumpInput: document.getElementById("level-jump-input"),
+          storageNote: document.getElementById("storage-note"),
+        };
+
+        /* ===================================================================
+           3. Mutable Game State
+           =================================================================== */
+        const game = {
+          state: STATES.READY,
+          levelIndex: 0,
+          cards: [], // Array of { index, symbolId, glyph, name, revealed, matched, mismatch }
+          firstIndex: null,
+          secondIndex: null,
+          moves: 0,
+          matchedPairs: 0,
+          // Generation counter invalidates any stale timeout callback after reset/level switch
+          generation: 0,
+          // Drift-free timer fields based on wall-clock Date.now()
+          accumulatedMs: 0,
+          segmentStartMs: null,
+          timerIntervalId: null,
+          mismatchTimerId: null,
+          // Restore prior state accurately when resuming from pause
+          pausedFromState: null,
+          // Cumulative totals across all levels in the current run
+          runTotalMoves: 0,
+          runTotalMs: 0,
+          // Preferences & best scores
+          muted: false,
+          storageAvailable: true,
+          bestScores: {},
+        };
+
+        /* ===================================================================
+           4. Safe Local Storage Helpers
+           =================================================================== */
+        function loadStorage() {
+          try {
+            const rawBest = window.localStorage.getItem(STORAGE_KEY_BEST);
+            if (rawBest) {
+              const parsed = JSON.parse(rawBest);
+              if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
+                game.bestScores = parsed;
+              }
+            }
+            const rawMute = window.localStorage.getItem(STORAGE_KEY_MUTE);
+            if (rawMute === "1") {
+              game.muted = true;
+            }
+            const rawLevel = window.localStorage.getItem(STORAGE_KEY_PROGRESS);
+            if (rawLevel) {
+              const lvlNum = Number.parseInt(rawLevel, 10);
+              if (Number.isInteger(lvlNum) && lvlNum >= 1 && lvlNum <= TOTAL_LEVELS) {
+                game.levelIndex = lvlNum - 1;
+              }
+            }
+          } catch (_err) {
+            game.storageAvailable = false;
+            dom.storageNote.textContent = "Best scores are kept for this session only (storage unavailable).";
+          }
+        }
+
+        function saveBestScores() {
+          if (!game.storageAvailable) return;
+          try {
+            window.localStorage.setItem(STORAGE_KEY_BEST, JSON.stringify(game.bestScores));
+          } catch (_err) {
+            game.storageAvailable = false;
+          }
+        }
+
+        function saveMutePreference() {
+          if (!game.storageAvailable) return;
+          try {
+            window.localStorage.setItem(STORAGE_KEY_MUTE, game.muted ? "1" : "0");
+          } catch (_err) {
+            game.storageAvailable = false;
+          }
+        }
+
+        function saveLevelProgress() {
+          if (!game.storageAvailable) return;
+          try {
+            window.localStorage.setItem(STORAGE_KEY_PROGRESS, String(game.levelIndex + 1));
+          } catch (_err) {
+            game.storageAvailable = false;
+          }
+        }
+
+        /**
+         * Best score rule: fewer moves is better; lower elapsed time (ms) breaks ties.
+         */
+        function isBetterScore(candidateMoves, candidateMs, existing) {
+          if (!existing || typeof existing.moves !== "number" || typeof existing.ms !== "number") {
+            return true;
+          }
+          if (candidateMoves !== existing.moves) {
+            return candidateMoves < existing.moves;
+          }
+          return candidateMs < existing.ms;
+        }
+
+        function recordBestScore(cardCount, moves, ms) {
+          const key = String(cardCount);
+          const existing = game.bestScores[key];
+          if (isBetterScore(moves, ms, existing)) {
+            game.bestScores[key] = { moves: moves, ms: ms };
+            saveBestScores();
+            return true;
+          }
+          return false;
+        }
+
+        /* ===================================================================
+           5. Optional Web Audio Sound Effects (zero external assets)
+           =================================================================== */
+        let audioCtx = null;
+
+        function ensureAudioContext() {
+          if (game.muted) return null;
+          if (!audioCtx) {
+            const Ctx = window.AudioContext || window.webkitAudioContext;
+            if (!Ctx) return null;
+            try {
+              audioCtx = new Ctx();
+            } catch (_err) {
+              return null;
+            }
+          }
+          if (audioCtx && audioCtx.state === "suspended") {
+            try {
+              audioCtx.resume().catch(function () {});
+            } catch (_err) {
+              // Ignore if browser blocks resume
+            }
+          }
+          return audioCtx;
+        }
+
+        function playTone(freq, durationSec, type, volume, delaySec) {
+          if (game.muted) return;
+          const ctx = ensureAudioContext();
+          if (!ctx) return;
+          try {
+            const now = ctx.currentTime + (delaySec || 0);
+            const osc = ctx.createOscillator();
+            const gain = ctx.createGain();
+            osc.type = type || "sine";
+            osc.frequency.setValueAtTime(freq, now);
+            gain.gain.setValueAtTime(0.0001, now);
+            gain.gain.exponentialRampToValueAtTime(volume || 0.08, now + 0.015);
+            gain.gain.exponentialRampToValueAtTime(0.0001, now + durationSec);
+            osc.connect(gain);
+            gain.connect(ctx.destination);
+            osc.start(now);
+            osc.stop(now + durationSec + 0.02);
+          } catch (_err) {
+            // Audio is strictly optional; never disrupt gameplay
+          }
+        }
+
+        function playSound(kind) {
+          if (game.muted) return;
+          if (kind === "flip") {
+            playTone(420, 0.08, "triangle", 0.055, 0);
+          } else if (kind === "match") {
+            playTone(523.25, 0.16, "sine", 0.08, 0);
+            playTone(659.25, 0.22, "sine", 0.085, 0.09);
+          } else if (kind === "mismatch") {
+            playTone(290, 0.14, "triangle", 0.055, 0);
+            playTone(230, 0.18, "triangle", 0.045, 0.09);
+          } else if (kind === "level") {
+            playTone(523.25, 0.16, "sine", 0.08, 0);
+            playTone(659.25, 0.16, "sine", 0.08, 0.1);
+            playTone(783.99, 0.28, "sine", 0.09, 0.2);
+          } else if (kind === "complete") {
+            playTone(523.25, 0.16, "sine", 0.085, 0);
+            playTone(659.25, 0.16, "sine", 0.085, 0.1);
+            playTone(783.99, 0.18, "sine", 0.085, 0.2);
+            playTone(1046.5, 0.36, "sine", 0.09, 0.32);
+          }
+        }
+
+        /* ===================================================================
+           6. Utility Helpers (Shuffle, Formatting, Layout)
+           =================================================================== */
+
+        // Fisher-Yates unbiased shuffle returning a new array
+        function shuffle(items) {
+          const copy = items.slice();
+          for (let i = copy.length - 1; i > 0; i -= 1) {
+            const j = Math.floor(Math.random() * (i + 1));
+            const tmp = copy[i];
+            copy[i] = copy[j];
+            copy[j] = tmp;
+          }
+          return copy;
+        }
+
+        function formatTime(ms) {
+          const totalSeconds = Math.max(0, Math.floor(ms / 1000));
+          const minutes = Math.floor(totalSeconds / 60);
+          const seconds = totalSeconds % 60;
+          return String(minutes).padStart(2, "0") + ":" + String(seconds).padStart(2, "0");
+        }
+
+        function currentLevel() {
+          return getLevelConfig(game.levelIndex);
+        }
+
+        function getActiveColumns() {
+          const level = currentLevel();
+          return window.innerWidth <= MOBILE_BREAKPOINT_PX ? level.mobileCols : level.desktopCols;
+        }
+
+        function applyBoardLayout() {
+          const level = currentLevel();
+          const cols = getActiveColumns();
+          dom.board.style.setProperty("--board-cols", String(cols));
+          dom.board.dataset.size = String(level.cards);
+        }
+
+        /* ===================================================================
+           7. Drift-Free Wall-Clock Timer
+           =================================================================== */
+        function getElapsedMs() {
+          if (game.segmentStartMs !== null) {
+            return game.accumulatedMs + (Date.now() - game.segmentStartMs);
+          }
+          return game.accumulatedMs;
+        }
+
+        function renderTime() {
+          dom.statTime.textContent = formatTime(getElapsedMs());
+        }
+
+        function startTimer() {
+          if (game.segmentStartMs !== null) return;
+          game.segmentStartMs = Date.now();
+          if (game.timerIntervalId === null) {
+            game.timerIntervalId = window.setInterval(renderTime, TIMER_TICK_MS);
+          }
+          renderTime();
+        }
+
+        function stopTimer() {
+          if (game.segmentStartMs !== null) {
+            game.accumulatedMs += Date.now() - game.segmentStartMs;
+            game.segmentStartMs = null;
+          }
+          if (game.timerIntervalId !== null) {
+            window.clearInterval(game.timerIntervalId);
+            game.timerIntervalId = null;
+          }
+          renderTime();
+        }
+
+        function clearMismatchTimer() {
+          if (game.mismatchTimerId !== null) {
+            window.clearTimeout(game.mismatchTimerId);
+            game.mismatchTimerId = null;
+          }
+        }
+
+        function clearAllTimers() {
+          clearMismatchTimer();
+          stopTimer();
+        }
+
+        /* ===================================================================
+           8. Deck Generation & Board Rendering
+           =================================================================== */
+        function buildDeck(pairCount) {
+          const selected = shuffle(SYMBOL_POOL).slice(0, pairCount);
+          const pairs = [];
+          for (let i = 0; i < selected.length; i += 1) {
+            const sym = selected[i];
+            pairs.push({ symbolId: sym.id, glyph: sym.glyph, name: sym.name });
+            pairs.push({ symbolId: sym.id, glyph: sym.glyph, name: sym.name });
+          }
+          const shuffled = shuffle(pairs);
+          return shuffled.map(function (entry, idx) {
+            return {
+              index: idx,
+              symbolId: entry.symbolId,
+              glyph: entry.glyph,
+              name: entry.name,
+              revealed: false,
+              matched: false,
+              mismatch: false,
+              justMatched: false,
+            };
+          });
+        }
+
+        function buildCardLabel(card) {
+          const total = game.cards.length;
+          const pos = card.index + 1;
+          if (card.matched) {
+            return "Card " + pos + " of " + total + ", " + card.name + ", matched";
+          }
+          if (card.mismatch) {
+            return "Card " + pos + " of " + total + ", " + card.name + ", not a match";
+          }
+          if (card.revealed) {
+            return "Card " + pos + " of " + total + ", " + card.name + ", revealed";
+          }
+          // Never expose the hidden symbol before the card is revealed
+          return "Card " + pos + " of " + total + ", hidden";
+        }
+
+        function renderBoard() {
+          const fragment = document.createDocumentFragment();
+          for (let i = 0; i < game.cards.length; i += 1) {
+            const card = game.cards[i];
+            const btn = document.createElement("button");
+            btn.type = "button";
+            btn.className = "card";
+            btn.dataset.index = String(card.index);
+            btn.setAttribute("aria-label", buildCardLabel(card));
+
+            const inner = document.createElement("span");
+            inner.className = "card-inner";
+
+            // Back face (hidden state)
+            const back = document.createElement("span");
+            back.className = "card-face card-back";
+            back.setAttribute("aria-hidden", "true");
+            const backMark = document.createElement("span");
+            backMark.className = "card-back-mark";
+            backMark.textContent = "?";
+            back.appendChild(backMark);
+
+            // Front face (revealed state)
+            const front = document.createElement("span");
+            front.className = "card-face card-front";
+            front.setAttribute("aria-hidden", "true");
+
+            const badge = document.createElement("span");
+            badge.className = "card-badge";
+            badge.textContent = "";
+
+            const symbol = document.createElement("span");
+            symbol.className = "card-symbol";
+            symbol.textContent = card.glyph;
+
+            const caption = document.createElement("span");
+            caption.className = "card-caption";
+            caption.textContent = card.name;
+
+            front.appendChild(badge);
+            front.appendChild(symbol);
+            front.appendChild(caption);
+
+            inner.appendChild(back);
+            inner.appendChild(front);
+            btn.appendChild(inner);
+            fragment.appendChild(btn);
+          }
+
+          dom.board.innerHTML = "";
+          dom.board.appendChild(fragment);
+          applyBoardLayout();
+        }
+
+        function getCardElement(index) {
+          return dom.board.querySelector('.card[data-index="' + index + '"]');
+        }
+
+        function syncCardElement(index) {
+          const card = game.cards[index];
+          const el = getCardElement(index);
+          if (!card || !el) return;
+
+          el.classList.toggle("is-revealed", card.revealed);
+          el.classList.toggle("is-matched", card.matched);
+          el.classList.toggle("is-mismatch", card.mismatch);
+          el.classList.toggle("just-matched", card.justMatched);
+
+          if (card.matched) {
+            el.setAttribute("aria-disabled", "true");
+          } else {
+            el.removeAttribute("aria-disabled");
+          }
+
+          const badge = el.querySelector(".card-badge");
+          if (badge) {
+            if (card.matched) {
+              badge.textContent = "✓";
+            } else if (card.mismatch) {
+              badge.textContent = "✕";
+            } else {
+              badge.textContent = "";
+            }
+          }
+
+          el.setAttribute("aria-label", buildCardLabel(card));
+        }
+
+        /* ===================================================================
+           9. HUD & Feedback Updates
+           =================================================================== */
+        function setFeedback(text, tone) {
+          dom.feedbackText.textContent = text;
+          dom.feedback.classList.remove("is-match", "is-mismatch", "is-complete");
+          if (tone === "match") {
+            dom.feedback.classList.add("is-match");
+          } else if (tone === "mismatch") {
+            dom.feedback.classList.add("is-mismatch");
+          } else if (tone === "complete") {
+            dom.feedback.classList.add("is-complete");
+          }
+        }
+
+        function updateStatusUI() {
+          const level = currentLevel();
+          const cols = getActiveColumns();
+          const rows = Math.ceil(level.cards / cols);
+          dom.statLevel.textContent = level.number + " / " + TOTAL_LEVELS;
+          dom.statPairs.textContent = game.matchedPairs + " / " + level.pairs;
+          dom.statMoves.textContent = String(game.moves);
+          dom.statBestSize.textContent = String(level.cards);
+          if (dom.levelMeta) {
+            dom.levelMeta.textContent =
+              level.cards +
+              " cards · " +
+              cols +
+              "×" +
+              rows +
+              " board · " +
+              (level.mismatchMs / 1000).toFixed(2).replace(/\.?0+$/, "") +
+              "s peek";
+          }
+          if (dom.levelJumpInput && document.activeElement !== dom.levelJumpInput) {
+            dom.levelJumpInput.value = String(level.number);
+          }
+
+          const best = game.bestScores[String(level.cards)];
+          if (best && typeof best.moves === "number" && typeof best.ms === "number") {
+            dom.statBest.textContent = best.moves + "m · " + formatTime(best.ms);
+          } else {
+            dom.statBest.textContent = "—";
+          }
+
+          const pct = level.pairs > 0 ? (game.matchedPairs / level.pairs) * 100 : 0;
+          dom.progressFill.style.width = pct + "%";
+
+          // Pause button is active only once a game is in progress or currently paused
+          const canPause =
+            game.state === STATES.PLAYING ||
+            game.state === STATES.CHECKING ||
+            game.state === STATES.PAUSED;
+          dom.btnPause.disabled = !canPause;
+
+          const isPaused = game.state === STATES.PAUSED;
+          dom.btnPause.setAttribute("aria-pressed", String(isPaused));
+          dom.btnPause.classList.toggle("btn-toggled", isPaused);
+          dom.pauseIcon.textContent = isPaused ? "▶" : "⏸";
+          dom.pauseLabel.textContent = isPaused ? "Resume" : "Pause";
+
+          dom.board.classList.toggle("is-paused", isPaused);
+          if (dom.board.parentElement) {
+            dom.board.parentElement.classList.toggle("is-paused", isPaused);
+          }
+          dom.pauseOverlay.hidden = !isPaused;
+
+          // Mute button sync
+          dom.btnMute.setAttribute("aria-pressed", String(game.muted));
+          dom.btnMute.classList.toggle("btn-toggled", game.muted);
+          dom.muteIcon.textContent = game.muted ? "🔇" : "🔊";
+          dom.muteLabel.textContent = game.muted ? "Muted" : "Sound On";
+
+          renderTime();
+        }
+
+        /* ===================================================================
+           10. Core Gameplay Logic
+           =================================================================== */
+        function setupLevel(levelIndex, resetRunTotals) {
+          // Bump generation and stop any timers so old callbacks can never affect this board
+          game.generation += 1;
+          clearAllTimers();
+
+          game.levelIndex = Math.max(0, Math.min(TOTAL_LEVELS - 1, levelIndex));
+          saveLevelProgress();
+          if (resetRunTotals) {
+            game.runTotalMoves = 0;
+            game.runTotalMs = 0;
+          }
+
+          const level = currentLevel();
+          game.state = STATES.READY;
+          game.cards = buildDeck(level.pairs);
+          game.firstIndex = null;
+          game.secondIndex = null;
+          game.moves = 0;
+          game.matchedPairs = 0;
+          game.accumulatedMs = 0;
+          game.segmentStartMs = null;
+          game.pausedFromState = null;
+          game.streak = 0;
+
+          hideSummaryOverlay();
+          renderBoard();
+          updateStatusUI();
+          setFeedback(
+            "Level " + level.number + ": " + level.cards + " cards (" + level.pairs + " pairs). Select any card to start.",
+            "neutral"
+          );
+        }
+
+        function prefersReducedMotion() {
+          return (
+            typeof window.matchMedia === "function" &&
+            window.matchMedia("(prefers-reduced-motion: reduce)").matches
+          );
+        }
+
+        function spawnMatchBurst(cardIndex) {
+          if (prefersReducedMotion() || typeof document.body?.appendChild !== "function") {
+            return;
+          }
+          const el = getCardElement(cardIndex);
+          if (!el || typeof el.getBoundingClientRect !== "function") return;
+          const rect = el.getBoundingClientRect();
+          const cx = rect.left + rect.width / 2;
+          const cy = rect.top + rect.height / 2;
+          const colors = ["#5eead4", "#ffd15c", "#ffffff", "#2dd4bf", "#f59e0b"];
+          const count = 9;
+          for (let i = 0; i < count; i += 1) {
+            const p = document.createElement("span");
+            p.className = "burst-particle";
+            const angle = (Math.PI * 2 * i) / count + (Math.random() - 0.5) * 0.45;
+            const dist = 42 + Math.random() * 48;
+            p.style.left = cx - 4.5 + "px";
+            p.style.top = cy - 4.5 + "px";
+            p.style.background = colors[i % colors.length];
+            p.style.setProperty("--dx", Math.cos(angle) * dist + "px");
+            p.style.setProperty("--dy", Math.sin(angle) * dist - 18 + "px");
+            p.style.setProperty("--rot", Math.round((Math.random() - 0.5) * 420) + "deg");
+            document.body.appendChild(p);
+            window.setTimeout(function () {
+              if (p.parentNode) p.parentNode.removeChild(p);
+            }, 680);
+          }
+        }
+
+        function handleCardSelect(index) {
+          // Guard against non-playable states (checking mismatch, paused, complete)
+          if (game.state !== STATES.READY && game.state !== STATES.PLAYING) {
+            return;
+          }
+
+          const card = game.cards[index];
+          if (!card) return;
+
+          // Prevent matched card or already-selected first card from being flipped again
+          if (card.matched || card.revealed || game.firstIndex === index) {
+            return;
+          }
+
+          // Start timer on the very first card flip of the level
+          if (game.state === STATES.READY) {
+            game.state = STATES.PLAYING;
+            startTimer();
+          }
+
+          // Reveal the chosen card
+          card.revealed = true;
+          card.mismatch = false;
+          syncCardElement(index);
+          playSound("flip");
+
+          if (game.firstIndex === null) {
+            game.firstIndex = index;
+            updateStatusUI();
+            setFeedback("Picked " + card.name + ". Choose a second card.", "neutral");
+            return;
+          }
+
+          // Second card chosen: increment move counter immediately and lock input while checking
+          game.secondIndex = index;
+          game.moves += 1;
+          game.state = STATES.CHECKING;
+          updateStatusUI();
+
+          evaluatePair(game.firstIndex, game.secondIndex);
+        }
+
+        function evaluatePair(firstIdx, secondIdx) {
+          const first = game.cards[firstIdx];
+          const second = game.cards[secondIdx];
+          if (!first || !second) {
+            game.state = STATES.PLAYING;
+            game.firstIndex = null;
+            game.secondIndex = null;
+            return;
+          }
+
+          if (first.symbolId === second.symbolId) {
+            // Pair matched!
+            first.matched = true;
+            second.matched = true;
+            first.justMatched = true;
+            second.justMatched = true;
+            game.matchedPairs += 1;
+            game.streak = (game.streak || 0) + 1;
+            game.firstIndex = null;
+            game.secondIndex = null;
+
+            syncCardElement(firstIdx);
+            syncCardElement(secondIdx);
+            updateStatusUI();
+            spawnMatchBurst(firstIdx);
+            spawnMatchBurst(secondIdx);
+
+            const level = currentLevel();
+            if (game.matchedPairs === level.pairs) {
+              handleLevelWin();
+            } else {
+              playSound("match");
+              game.state = STATES.PLAYING;
+              const streakNote = game.streak >= 2 ? " (" + game.streak + " in a row!)" : "";
+              setFeedback(
+                "Matched " + first.name + "!" + streakNote + " " + game.matchedPairs + " of " + level.pairs + " pairs found.",
+                "match"
+              );
+            }
+            return;
+          }
+
+          // Pair does not match: reset streak, keep both visible briefly, ignore input, then flip back
+          game.streak = 0;
+          first.mismatch = true;
+          second.mismatch = true;
+          syncCardElement(firstIdx);
+          syncCardElement(secondIdx);
+          playSound("mismatch");
+          setFeedback("Not a match — try again.", "mismatch");
+
+          scheduleMismatchFlipBack(firstIdx, secondIdx, game.generation);
+        }
+
+        function scheduleMismatchFlipBack(firstIdx, secondIdx, genAtSchedule) {
+          clearMismatchTimer();
+          const delayMs = currentLevel().mismatchMs;
+          game.mismatchTimerId = window.setTimeout(function () {
+            game.mismatchTimerId = null;
+            // Ignore stale callbacks from previous rounds or paused states
+            if (genAtSchedule !== game.generation || game.state !== STATES.CHECKING) {
+              return;
+            }
+            flipMismatchBack(firstIdx, secondIdx);
+          }, delayMs);
+        }
+
+        function flipMismatchBack(firstIdx, secondIdx) {
+          const first = game.cards[firstIdx];
+          const second = game.cards[secondIdx];
+          if (first && !first.matched) {
+            first.revealed = false;
+            first.mismatch = false;
+            syncCardElement(firstIdx);
+          }
+          if (second && !second.matched) {
+            second.revealed = false;
+            second.mismatch = false;
+            syncCardElement(secondIdx);
+          }
+          game.firstIndex = null;
+          game.secondIndex = null;
+          game.state = STATES.PLAYING;
+          updateStatusUI();
+        }
+
+        function handleLevelWin() {
+          stopTimer();
+          const level = currentLevel();
+          const levelMs = game.accumulatedMs;
+          const levelMoves = game.moves;
+
+          game.runTotalMoves += levelMoves;
+          game.runTotalMs += levelMs;
+
+          const isNewBest = recordBestScore(level.cards, levelMoves, levelMs);
+          const isFinalLevel = game.levelIndex === TOTAL_LEVELS - 1;
+
+          game.state = isFinalLevel ? STATES.GAME_COMPLETE : STATES.LEVEL_COMPLETE;
+          updateStatusUI();
+
+          if (isFinalLevel) {
+            playSound("complete");
+            setFeedback("All 1,000 levels complete! You finished the entire run.", "complete");
+            showSummaryOverlay({
+              title: "All 1,000 Levels Complete!",
+              copy:
+                "You cleared every single board up to " +
+                level.cards +
+                " cards. Total run: " +
+                game.runTotalMoves +
+                " moves in " +
+                formatTime(game.runTotalMs) +
+                ".",
+              isNewBest: isNewBest,
+              time: formatTime(levelMs),
+              moves: String(levelMoves),
+              thirdLabel: "Run Total",
+              thirdValue: game.runTotalMoves + "m · " + formatTime(game.runTotalMs),
+              primaryLabel: "Play New Run",
+              secondaryLabel: "Replay Level " + level.number,
+            });
+          } else {
+            playSound("level");
+            const nextLevel = getLevelConfig(game.levelIndex + 1);
+            setFeedback(
+              "Level " + level.number + " complete in " + levelMoves + " moves and " + formatTime(levelMs) + "!",
+              "complete"
+            );
+            const best = game.bestScores[String(level.cards)];
+            showSummaryOverlay({
+              title: "Level " + level.number + " Complete!",
+              copy:
+                "Up next: Level " +
+                nextLevel.number +
+                " with " +
+                nextLevel.cards +
+                " cards (" +
+                nextLevel.pairs +
+                " pairs).",
+              isNewBest: isNewBest,
+              time: formatTime(levelMs),
+              moves: String(levelMoves),
+              thirdLabel: "Best",
+              thirdValue: best ? best.moves + "m · " + formatTime(best.ms) : "—",
+              primaryLabel: "Next Level (" + nextLevel.cards + " cards)",
+              secondaryLabel: "Replay Level",
+            });
+          }
+        }
+
+        function showSummaryOverlay(details) {
+          dom.summaryTitle.textContent = details.title;
+          dom.summaryCopy.textContent = details.copy;
+          dom.summaryBestNote.hidden = !details.isNewBest;
+          dom.summaryTime.textContent = details.time;
+          dom.summaryMoves.textContent = details.moves;
+          dom.summaryThirdLabel.textContent = details.thirdLabel;
+          dom.summaryThirdValue.textContent = details.thirdValue;
+          dom.btnSummaryPrimary.textContent = details.primaryLabel;
+          dom.btnSummarySecondary.textContent = details.secondaryLabel;
+          dom.summaryOverlay.hidden = false;
+          dom.btnSummaryPrimary.focus();
+        }
+
+        function hideSummaryOverlay() {
+          dom.summaryOverlay.hidden = true;
+        }
+
+        function togglePause() {
+          if (game.state === STATES.PLAYING || game.state === STATES.CHECKING) {
+            game.pausedFromState = game.state;
+            // Cancel any pending flip-back timeout while paused
+            clearMismatchTimer();
+            stopTimer();
+            game.state = STATES.PAUSED;
+            updateStatusUI();
+            setFeedback("Game paused. Timer stopped.", "neutral");
+            dom.btnResumeOverlay.focus();
+            return;
+          }
+
+          if (game.state === STATES.PAUSED) {
+            const resumeTo = game.pausedFromState || STATES.PLAYING;
+            game.pausedFromState = null;
+            if (resumeTo === STATES.CHECKING && game.firstIndex !== null && game.secondIndex !== null) {
+              // Flip back the mismatched pair immediately on resume so player can keep playing cleanly
+              flipMismatchBack(game.firstIndex, game.secondIndex);
+            } else {
+              game.state = STATES.PLAYING;
+            }
+            startTimer();
+            updateStatusUI();
+            setFeedback("Game resumed. Keep matching pairs!", "neutral");
+            dom.btnPause.focus();
+          }
+        }
+
+        function toggleMute() {
+          game.muted = !game.muted;
+          saveMutePreference();
+          updateStatusUI();
+          if (!game.muted) {
+            playSound("flip");
+          }
+        }
+
+        function handleSummaryPrimary() {
+          if (game.state === STATES.GAME_COMPLETE) {
+            setupLevel(0, true);
+          } else if (game.state === STATES.LEVEL_COMPLETE) {
+            setupLevel(game.levelIndex + 1, false);
+          }
+        }
+
+        function handleSummarySecondary() {
+          // Replay current level (adjust run totals cleanly by subtracting this attempt)
+          game.runTotalMoves = Math.max(0, game.runTotalMoves - game.moves);
+          game.runTotalMs = Math.max(0, game.runTotalMs - game.accumulatedMs);
+          setupLevel(game.levelIndex, false);
+        }
+
+        /* ===================================================================
+           11. Event Binding (bound exactly once via delegation)
+           =================================================================== */
+        function bindEvents() {
+          // Single delegated click listener on the board avoids duplicate listeners on restart
+          dom.board.addEventListener("click", function (event) {
+            const btn = event.target.closest("button.card");
+            if (!btn || !dom.board.contains(btn)) return;
+            const index = Number(btn.dataset.index);
+            if (!Number.isInteger(index)) return;
+            btn.classList.remove("is-tilting");
+            btn.style.setProperty("--rx", "0deg");
+            btn.style.setProperty("--ry", "0deg");
+            handleCardSelect(index);
+          });
+
+          // Real-time pointer-tracked 3D card tilt & glossy light sheen
+          let activeTiltCard = null;
+          function resetTilt(cardEl) {
+            if (!cardEl) return;
+            cardEl.classList.remove("is-tilting");
+            cardEl.style.setProperty("--rx", "0deg");
+            cardEl.style.setProperty("--ry", "0deg");
+            cardEl.style.setProperty("--gx", "50%");
+            cardEl.style.setProperty("--gy", "35%");
+          }
+          dom.board.addEventListener("pointermove", function (event) {
+            if (event.pointerType === "touch" || prefersReducedMotion()) return;
+            const btn = event.target.closest("button.card");
+            if (!btn || !dom.board.contains(btn) || btn.classList.contains("is-revealed") || btn.classList.contains("is-matched")) {
+              resetTilt(activeTiltCard);
+              activeTiltCard = null;
+              return;
+            }
+            if (activeTiltCard && activeTiltCard !== btn) {
+              resetTilt(activeTiltCard);
+            }
+            activeTiltCard = btn;
+            const rect = btn.getBoundingClientRect();
+            if (!rect.width || !rect.height) return;
+            const px = Math.max(0, Math.min(1, (event.clientX - rect.left) / rect.width));
+            const py = Math.max(0, Math.min(1, (event.clientY - rect.top) / rect.height));
+            const rx = (0.5 - py) * 18;
+            const ry = (px - 0.5) * 18;
+            btn.classList.add("is-tilting");
+            btn.style.setProperty("--rx", rx.toFixed(2) + "deg");
+            btn.style.setProperty("--ry", ry.toFixed(2) + "deg");
+            btn.style.setProperty("--gx", (px * 100).toFixed(1) + "%");
+            btn.style.setProperty("--gy", (py * 100).toFixed(1) + "%");
+          });
+          dom.board.addEventListener("pointerleave", function () {
+            resetTilt(activeTiltCard);
+            activeTiltCard = null;
+          });
+
+          // Arrow-key navigation inside the grid (Tab, Enter, and Space work natively)
+          dom.board.addEventListener("keydown", function (event) {
+            const btn = event.target.closest("button.card");
+            if (!btn || !dom.board.contains(btn)) return;
+            const index = Number(btn.dataset.index);
+            if (!Number.isInteger(index)) return;
+
+            const cols = getActiveColumns();
+            const total = game.cards.length;
+            let nextIndex = null;
+
+            switch (event.key) {
+              case "ArrowRight":
+                nextIndex = (index + 1) % total;
+                break;
+              case "ArrowLeft":
+                nextIndex = (index - 1 + total) % total;
+                break;
+              case "ArrowDown":
+                nextIndex = index + cols < total ? index + cols : index % cols;
+                break;
+              case "ArrowUp":
+                if (index - cols >= 0) {
+                  nextIndex = index - cols;
+                } else {
+                  const col = index % cols;
+                  const lastRowStart = Math.floor((total - 1) / cols) * cols;
+                  nextIndex = Math.min(lastRowStart + col, total - 1);
+                }
+                break;
+              case "Home":
+                nextIndex = 0;
+                break;
+              case "End":
+                nextIndex = total - 1;
+                break;
+              default:
+                return;
+            }
+
+            if (nextIndex !== null) {
+              event.preventDefault();
+              const target = getCardElement(nextIndex);
+              if (target) target.focus();
+            }
+          });
+
+          dom.btnPause.addEventListener("click", togglePause);
+          dom.btnResumeOverlay.addEventListener("click", togglePause);
+          dom.btnMute.addEventListener("click", toggleMute);
+
+          dom.btnRestart.addEventListener("click", function () {
+            setupLevel(game.levelIndex, game.levelIndex === 0);
+          });
+
+          dom.btnRestartPaused.addEventListener("click", function () {
+            setupLevel(game.levelIndex, game.levelIndex === 0);
+          });
+
+          dom.btnSummaryPrimary.addEventListener("click", handleSummaryPrimary);
+          dom.btnSummarySecondary.addEventListener("click", handleSummarySecondary);
+
+          // Jump directly to any level between 1 and 1000
+          if (dom.levelJumpForm) {
+            dom.levelJumpForm.addEventListener("submit", function (event) {
+              event.preventDefault();
+              const parsed = Number.parseInt(dom.levelJumpInput.value, 10);
+              const clamped = Number.isInteger(parsed)
+                ? Math.max(1, Math.min(TOTAL_LEVELS, parsed))
+                : game.levelIndex + 1;
+              dom.levelJumpInput.value = String(clamped);
+              setupLevel(clamped - 1, clamped === 1);
+            });
+          }
+
+          // Keep grid column layout responsive on window resize without losing state
+          window.addEventListener("resize", function () {
+            applyBoardLayout();
+            updateStatusUI();
+          });
+
+          // Refresh clock immediately when returning to an inactive tab
+          document.addEventListener("visibilitychange", function () {
+            if (!document.hidden && game.segmentStartMs !== null) {
+              renderTime();
+            }
+          });
+
+          // Keyboard support: Escape resumes pause, and Tab stays trapped inside summary modal
+          document.addEventListener("keydown", function (event) {
+            if (event.key === "Escape" && game.state === STATES.PAUSED) {
+              event.preventDefault();
+              togglePause();
+              return;
+            }
+            if (event.key === "Tab" && !dom.summaryOverlay.hidden) {
+              const focusable = [dom.btnSummaryPrimary, dom.btnSummarySecondary];
+              const firstEl = focusable[0];
+              const lastEl = focusable[focusable.length - 1];
+              if (event.shiftKey && document.activeElement === firstEl) {
+                event.preventDefault();
+                lastEl.focus();
+              } else if (!event.shiftKey && document.activeElement === lastEl) {
+                event.preventDefault();
+                firstEl.focus();
+              }
+            }
+          });
+        }
+
+        /* ===================================================================
+           12. Initialize Game
+           =================================================================== */
+        loadStorage();
+        bindEvents();
+        setupLevel(game.levelIndex, game.levelIndex === 0);
+      })();
+    </script>
+  </body>
+</html>

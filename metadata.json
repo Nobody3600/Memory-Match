@@ -1,0 +1,6 @@
+{
+  "name": "Memory Match",
+  "description": "A cheerful, accessible, self-contained Memory Match card game with progressive levels, timer, move counter, keyboard navigation, best scores, and optional sound effects.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
